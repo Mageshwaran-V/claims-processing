@@ -1,0 +1,25 @@
+apply plugin: 'java'
+
+repositories {
+    mavenCentral()
+}
+
+sourceCompatibility = '17'
+targetCompatibility = '17'
+
+sourceSets {
+    main { java { srcDirs = ['src/main/java'] } }
+    test { java { srcDirs = ['src/test/java'] } }
+}
+
+dependencies {
+    testCompile 'junit:junit:4.13.2'
+    testCompile 'org.hamcrest:hamcrest:2.2'
+}
+
+test {
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+    }
+}

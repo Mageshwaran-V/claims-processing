@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════
+# Dockerfile.ci — Reusable CI agent image
+#
+# Pre-bakes the JDK, JARs, and the compiled main classes so that
+# pipeline steps (compile, test, lint) start instantly without
+# downloading anything at job time.
+#
+# Rebuild this image only when JDK or dependency versions change.
+# Tag: claims-processor:ci
+# ═══════════════════════════════════════════════════════════════════
+FROM eclipse-temurin:17-jdk-alpine
+
+ARG JUNIT_VERSION=4.13.2
+ARG HAMCREST_VERSION=2.2
+ARG MAVEN_CENTRAL=https://repo1.maven.org/maven2
+
+LABEL stage="ci-agent"
+LABEL description="Warm CI agent — JDK 17 + JUnit + Hamcrest pre-installed"
+
+WORKDIR /ci
+
+# ── Download test JARs ────────────────────────────────────────────
+RUN mkdir -p lib \
+ && wget -q "${MAVEN_CENTRAL}/junit/junit/${JUNIT_VERSION}/junit-${JUNIT_VERSION}.jar" \
+         -O lib/junit.jar \
+ && wget -q "${MAVEN_CENTRAL}/org/hamcrest/hamcrest/${HAMCREST_VERSION}/hamcrest-${HAMCREST_VERSION}.jar" \
+         -O lib/hamcrest.jar \
+ && echo "Dependencies downloaded"
+
+# ── Embed run-tests script ────────────────────────────────────────
+COPY run-tests.sh ./run-tests.sh
+RUN chmod +x run-tests.sh
+
+# ── Default: receive src at runtime via volume or COPY ────────────
+# To use: docker run --rm -v $(pwd)/src:/ci/src claims-processor:ci ./run-tests.sh
+CMD ["./run-tests.sh"]

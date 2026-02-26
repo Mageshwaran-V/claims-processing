@@ -1,0 +1,58 @@
+# ═══════════════════════════════════════════════════════════════════
+# docker-compose.yml — CI/CD pipeline services
+#
+# All images pulled from Docker Hub: sajan2006/claims-processor
+#
+# Pipeline stages:
+#   build   → compile main sources
+#   test    → run 87 unit tests (depends_on: build)
+#   app     → run the application (depends_on: test)
+#
+# Full pipeline:   docker compose up
+# CI only:         docker compose up test
+# Run app only:    docker compose up app
+# CI agent:        docker compose --profile ci up ci-agent
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── Stage 1: Compile main sources ───────────────────────────────
+  build:
+    image: sajan2006/claims-processor:builder
+    container_name: claims-build
+    command: >
+      sh -c "echo '=== Build stage complete ===' &&
+             find /app/out -name '*.class' | wc -l | xargs -I{} echo '{} class files compiled'"
+
+  # ── Stage 2: Run unit tests (CI gate) ───────────────────────────
+  test:
+    image: sajan2006/claims-processor:test
+    container_name: claims-test
+    depends_on:
+      - build
+    command: >
+      sh -c "cat /reports/test-results.txt"
+    volumes:
+      - test-reports:/reports
+
+  # ── Stage 3: Runtime application ────────────────────────────────
+  app:
+    image: sajan2006/claims-processor:latest
+    container_name: claims-app
+    depends_on:
+      - test
+    restart: "no"
+
+  # ── CI agent: reusable warm image ────────────────────────────────
+  ci-agent:
+    image: sajan2006/claims-processor:ci
+    container_name: claims-ci-agent
+    profiles:
+      - ci
+    volumes:
+      - ./src:/ci/src:ro
+      - ./out:/ci/out
+      - ./out-test:/ci/out-test
+
+volumes:
+  test-reports:

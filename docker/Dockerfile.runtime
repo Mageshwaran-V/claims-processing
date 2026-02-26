@@ -1,0 +1,30 @@
+# ═══════════════════════════════════════════════════════════════════
+# Dockerfile.runtime — Minimal production image
+#
+# Expects compiled classes to already exist in ./out (produced by
+# the builder or tester stage). Use this in docker-compose or
+# after a successful CI run.
+#
+# Tag: claims-processor:latest
+# ═══════════════════════════════════════════════════════════════════
+FROM eclipse-temurin:17-jre-alpine
+
+LABEL stage="runtime"
+LABEL description="Claims Processing System — production JRE image"
+LABEL version="1.0.0"
+
+# ── Security: run as non-root ─────────────────────────────────────
+RUN addgroup -S claims && adduser -S claims -G claims
+
+WORKDIR /app
+
+# ── Copy pre-compiled classes from the build context ─────────────
+COPY out ./out
+
+USER claims
+
+# ── Health-check: verify the JVM can load the main class ─────────
+HEALTHCHECK --interval=30s --timeout=5s --retries=2 \
+  CMD java -cp out com.claims.processor.ClaimProcessor > /dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["java", "-cp", "out", "com.claims.processor.ClaimProcessor"]
